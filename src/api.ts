@@ -60,7 +60,7 @@ export type BatchStatus =
 export interface EnqueueIngestionRequest {
   /**
    * Specimen entries to ingest. Provide a stable `sourceKey` per specimen for recurring syncs.
-   * Keys must be unique within this request when supplied.
+   * Keys must be unique within this request when supplied. At most 20,000 entries per request.
    */
   entries: IngestionEntry[];
 }
@@ -136,7 +136,7 @@ export interface IngestionDetails {
 
 /**
  * A single specimen to ingest.
- * Only `name` is required at submit time; other fields are enriched by the pipeline when omitted.
+ * An entry must carry `species` (preferred) or a `name` a species can be inferred from; everything else is optional enrichment.
  * To publish successfully the entry must resolve to at least one valid EarthWonders species and include usable media.
  */
 export interface IngestionEntry {
@@ -146,11 +146,11 @@ export interface IngestionEntry {
    */
   sourceKey?: string | null;
   /**
-   * Display name of the specimen (required).
-   * Also used as a fallback source for species matching when `species` is omitted or does not match any known mineral
+   * Deprecated. Never displayed: EarthWonders shows "{species} from {locality}".
+   * Kept as data and used only to infer species when `species` is omitted or matches nothing
    * (for example `"Amethyst Cluster"` can resolve to Amethyst).
    */
-  name: string;
+  name?: string | null;
   /**
    * Locality / origin text (for example `"Artigas, Uruguay"`).
    * If omitted, locality may be extracted from `description`.
@@ -226,7 +226,7 @@ export interface IngestionEntry {
    */
   colors?: string[] | null;
   /**
-   * Preferred way to set species: mineral names matched against the EarthWonders species catalog (including synonyms),
+   * Required unless `name` is given. Preferred way to set species: mineral names matched against the EarthWonders species catalog (including synonyms),
    * case-insensitive, with simple plural forms accepted (for example `"Amethyst"`, `"quartzes"`).
    * Extra surrounding text in a value is allowed as long as the species name appears as a word.
    * If this field is omitted or no values match, species are inferred from `name` instead.
@@ -609,7 +609,7 @@ export class EarthwondersAPI<
 > extends HttpClient<SecurityDataType> {
   batch = {
     /**
-     * @description Accepts a list of specimen entries and schedules them for asynchronous ingestion. Returns a `batchId` immediately — poll `GET /batch/{id}` for progress. Each entry must eventually resolve to a valid EarthWonders species (via `species` or inference from `name`) and include usable media to publish. Entries in one request must have unique `sourceKey` values when keys are provided.
+     * @description Accepts a list of specimen entries and schedules them for asynchronous ingestion. Returns a `batchId` immediately — poll `GET /batch/{id}` for progress. Each entry must eventually resolve to a valid EarthWonders species (via `species` or inference from `name`) and include usable media to publish. Entries in one request must have unique `sourceKey` values when keys are provided. A request may contain at most 20,000 entries; split larger syncs across several batches.
      *
      * @tags Ingestion
      * @name EnqueueIngestionBatch
