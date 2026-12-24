@@ -71,15 +71,18 @@ type CsvRow = Record<string, string>;
  * `IngestionEntry` fields — see README for the supported columns.
  */
 function rowToEntry(row: CsvRow): IngestionEntry {
+  const species = splitList(row.species);
+  // Deprecated and never displayed; the API only uses it to infer missing species.
   const name = nullable(row.name);
-  if (!name) {
+  if (!species && !name) {
     throw new Error(
-      `CSV row is missing a required \`name\` value: ${JSON.stringify(row)}`,
+      `CSV row needs a \`species\` value (or a \`name\` the species can be inferred from): ${JSON.stringify(row)}`,
     );
   }
 
   return {
     sourceKey: nullable(row.sourceKey),
+    species,
     name,
     description: nullable(row.description),
     location: nullable(row.location),
@@ -93,7 +96,6 @@ function rowToEntry(row: CsvRow): IngestionEntry {
     // Legacy column; ignored by the API whenever `availability` is set.
     forSale: parseBool(row.forSale),
     requestPrice: parseBool(row.requestPrice),
-    species: splitList(row.species),
     colors: splitList(row.colors),
     tags: splitList(row.tags),
     media: buildMedia(splitList(row.mediaUrls)),

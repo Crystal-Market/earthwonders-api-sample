@@ -33,17 +33,18 @@ The script will:
 3. Poll `/batch/{id}` every 3 seconds until the batch reaches `Finished`, `Failed`, or `Archived`
 4. Print per-entry import status + any errors from `/batch/{id}/errors`
 
+The API accepts at most **20,000 entries per batch**. The script sends the whole CSV as one batch, so split a larger catalog into several files.
+
 ## CSV format
 
-One row per specimen. All columns are optional except **`name`**. List-valued columns (`species`, `colors`, `tags`, `mediaUrls`) accept multiple values separated by `|` or `;`.
+One row per specimen. Every row needs **`species`**; all other columns are optional unless their notes say otherwise. EarthWonders titles each specimen "{species} from {locality}", so fill in `location` as well whenever you know it. List-valued columns (`species`, `colors`, `tags`, `mediaUrls`) accept multiple values separated by `|` or `;`.
 
 | Column         | Type    | Notes                                                                                                |
 | -------------- | ------- | ---------------------------------------------------------------------------------------------------- |
 | `sourceKey`    | string  | Stable unique key per row. If omitted, the server generates one.                                     |
-| `name`         | string  | **Required.** Specimen name.                                                                         |
-| `description`  | string  | Free-form. Weight/size/location/species can be auto-extracted from here if not provided in columns. |
-| `location`     | string  | Locality (e.g. `Artigas Uruguay`).                                                                   |
-| `species`      | list    | One or more species names.                                                                           |
+| `species`      | list    | **Required** (unless the deprecated `name` is given). One or more mineral species names, e.g. `Fluorite\|Quartz`. |
+| `location`     | string  | Locality (e.g. `Artigas Uruguay`). Shown in the specimen title.                                      |
+| `description`  | string  | Free-form. Weight/size/location can be auto-extracted from here if not provided in columns.          |
 | `colors`       | list    | See `IngestionEntry.colors` for the valid color set; auto-detected from the first image if omitted.  |
 | `weight`       | string  | e.g. `420 g`, `1.5 kg`, `2 lbs`.                                                                     |
 | `size`         | string  | e.g. `11 x 10 x 7 cm`.                                                                               |
@@ -56,6 +57,7 @@ One row per specimen. All columns are optional except **`name`**. List-valued co
 | `forSale`      | boolean | Legacy `true` / `false`. Ignored when `availability` is set; prefer `availability`.                  |
 | `tags`         | list    | Free-form tags.                                                                                      |
 | `mediaUrls`    | list    | Public image URLs. Each becomes a `FileLink` media entry.                                            |
+| `name`         | string  | **Deprecated, optional.** Never displayed. Only used to infer the species when `species` is missing or matches nothing. |
 
 For the full schema (publications, video media, previous owners, etc.) see [`schema/api.schema.json`](schema/api.schema.json) and the generated [`src/api.ts`](src/api.ts).
 
@@ -70,14 +72,15 @@ For the full schema (publications, video media, previous owners, etc.) see [`sch
 | `NotForSale`   | —                              | Listing withdrawn; the specimen stays in the gallery. Never recorded as a sale, even if `soldDate` is sent. |
 | `Sold`         | `soldDate` (`yyyy-MM-dd`)      | Sale recorded. The only value that creates a sales-history entry.                                   |
 
-The same entries as the CSV, written as JSON (this is what `src/csv.ts` produces):
+Three of the CSV entries, written as JSON (main fields only):
 
 ```json
 {
   "entries": [
     {
       "sourceKey": "sample-001",
-      "name": "Amethyst Cluster",
+      "species": ["Amethyst"],
+      "location": "Artigas Uruguay",
       "price": "250.00",
       "currency": "USD",
       "availability": "ForSale",
@@ -85,7 +88,8 @@ The same entries as the CSV, written as JSON (this is what `src/csv.ts` produces
     },
     {
       "sourceKey": "sample-002",
-      "name": "Pyrite Cube",
+      "species": ["Pyrite"],
+      "location": "Navajun La Rioja Spain",
       "price": "75.00",
       "currency": "EUR",
       "availability": "Reserved",
@@ -93,7 +97,8 @@ The same entries as the CSV, written as JSON (this is what `src/csv.ts` produces
     },
     {
       "sourceKey": "sample-004",
-      "name": "Fluorite on Matrix",
+      "species": ["Fluorite", "Quartz"],
+      "location": "Rogerley Mine England",
       "price": "180.00",
       "currency": "GBP",
       "availability": "Sold",

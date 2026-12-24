@@ -12,7 +12,7 @@
           "Ingestion"
         ],
         "summary": "Enqueue a specimen batch",
-        "description": "Accepts a list of specimen entries and schedules them for asynchronous ingestion.\nReturns a `batchId` immediately \u2014 poll `GET /batch/{id}` for progress.\n\nEach entry must eventually resolve to a valid EarthWonders species (via `species` or inference from `name`) and include usable media to publish.\nEntries in one request must have unique `sourceKey` values when keys are provided.",
+        "description": "Accepts a list of specimen entries and schedules them for asynchronous ingestion.\nReturns a `batchId` immediately \u2014 poll `GET /batch/{id}` for progress.\n\nEach entry must eventually resolve to a valid EarthWonders species (via `species` or inference from `name`) and include usable media to publish.\nEntries in one request must have unique `sourceKey` values when keys are provided.\nA request may contain at most 20,000 entries; split larger syncs across several batches.",
         "operationId": "EnqueueIngestionBatch",
         "requestBody": {
           "content": {
@@ -24,7 +24,7 @@
                 "entries": [
                   {
                     "sourceKey": "40bde3ee-7211-4f4f-a022-a8d4dca5daec",
-                    "name": "Schmineral",
+                    "name": null,
                     "location": "USA",
                     "description": "This specimen is a world-class, musum-quality stalactic form of the finest gem-quality Amethyst - from the famous regions of Artigas, Uruguay. This specimen is showing huge, stalactic formations, inter-locking in a cluster, and displaying top color of industry standards of grape-jelly. This Amethyst cluster has perfect terminations, no repairs and is in mint condition. \nYou will receive the exact object in these photos. \n\u00a0Weight: 13\u00a0lbs, Dimensions: 11\u00a0x 10\u00a0x 7\u00a0inches",
                     "weight": "100 g",
@@ -203,7 +203,7 @@
             "items": {
               "$ref": "#/components/schemas/IngestionEntry"
             },
-            "description": "Specimen entries to ingest. Provide a stable `sourceKey` per specimen for recurring syncs.\nKeys must be unique within this request when supplied."
+            "description": "Specimen entries to ingest. Provide a stable `sourceKey` per specimen for recurring syncs.\nKeys must be unique within this request when supplied. At most 20,000 entries per request."
           }
         },
         "additionalProperties": false
@@ -400,9 +400,6 @@
         "additionalProperties": false
       },
       "IngestionEntry": {
-        "required": [
-          "name"
-        ],
         "type": "object",
         "properties": {
           "sourceKey": {
@@ -412,7 +409,8 @@
           },
           "name": {
             "type": "string",
-            "description": "Display name of the specimen (required).\nAlso used as a fallback source for species matching when `species` is omitted or does not match any known mineral\n(for example `\"Amethyst Cluster\"` can resolve to Amethyst)."
+            "description": "Deprecated. Never displayed: EarthWonders shows \"{species} from {locality}\".\nKept as data and used only to infer species when `species` is omitted or matches nothing\n(for example `\"Amethyst Cluster\"` can resolve to Amethyst).",
+            "nullable": true
           },
           "location": {
             "type": "string",
@@ -507,7 +505,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Preferred way to set species: mineral names matched against the EarthWonders species catalog (including synonyms),\ncase-insensitive, with simple plural forms accepted (for example `\"Amethyst\"`, `\"quartzes\"`).\nExtra surrounding text in a value is allowed as long as the species name appears as a word.\nIf this field is omitted or no values match, species are inferred from `name` instead.\nSpecimens that still have no valid species after both steps are rejected and will not publish.",
+            "description": "Required unless `name` is given. Preferred way to set species: mineral names matched against the EarthWonders species catalog (including synonyms),\ncase-insensitive, with simple plural forms accepted (for example `\"Amethyst\"`, `\"quartzes\"`).\nExtra surrounding text in a value is allowed as long as the species name appears as a word.\nIf this field is omitted or no values match, species are inferred from `name` instead.\nSpecimens that still have no valid species after both steps are rejected and will not publish.",
             "nullable": true
           },
           "publications": {
@@ -554,7 +552,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "A single specimen to ingest.\nOnly `name` is required at submit time; other fields are enriched by the pipeline when omitted.\nTo publish successfully the entry must resolve to at least one valid EarthWonders species and include usable media."
+        "description": "A single specimen to ingest.\nAn entry must carry `species` (preferred) or a `name` a species can be inferred from; everything else is optional enrichment.\nTo publish successfully the entry must resolve to at least one valid EarthWonders species and include usable media."
       },
       "ListingAvailability": {
         "enum": [
